@@ -6,9 +6,11 @@ mod diff_path;
 mod filter;
 mod input;
 mod letters;
+mod manager;
 mod menu;
 mod mini;
 mod options;
+mod panel;
 mod panes;
 mod projects;
 mod search;
@@ -53,11 +55,18 @@ const MOUSE_ALL: &str = "\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h";
 const RESET: &str = "\x1b[?2026l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?1l\x1b[?12l\x1b[?1004l\x1b[?2004l\x1b[?2031l\
                      \x1b[=0u\x1b[<16u\x1b[>4m\x1b>\x1b[0 q\x1b]112\x07\x1b[0m\x1b[?25h";
 
+/// O que abrir depois da busca.
+pub enum Target {
+    /// O harness nesta pasta, com este comando.
+    Project(PathBuf, String),
+    /// O gerente das sessões desta pasta, com a conversa a continuar.
+    Manager(PathBuf, Option<String>),
+}
+
 /// O que uma tela pede ao loop principal depois de uma tecla.
 pub enum Action {
     None,
-    /// Abrir o harness nesta pasta, com este comando.
-    Open(PathBuf, String),
+    Open(Target),
     Menu,
     /// Fim da primeira vez: salva e começa a usar.
     Saved(Config),
@@ -150,8 +159,8 @@ impl App {
         Ok(())
     }
 
-    /// Devolve a pasta escolhida e o comando, ou None se for para sair.
-    fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<Option<(PathBuf, String)>> {
+    /// Devolve o que foi escolhido, ou None se for para sair.
+    fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<Option<Target>> {
         let mut eye = true;
         let mut mouse = MOUSE_OFF;
         loop {
@@ -172,6 +181,11 @@ impl App {
             // terminal fechou
             let Some(event) = ask::event(BLINK)? else {
                 eye = !eye;
+                if let Screen::Search(search) = &mut self.screen {
+                    if let Some(target) = search.brought() {
+                        return Ok(Some(target));
+                    }
+                }
                 continue;
             };
             eye = true;
@@ -214,7 +228,7 @@ impl App {
             };
             match action {
                 Action::None => {}
-                Action::Open(dir, cmd) => return Ok(Some((dir, cmd))),
+                Action::Open(target) => return Ok(Some(target)),
                 Action::Menu => self.menu = Some(Menu::new()),
                 Action::Saved(cfg) => match (self.save(cfg), &mut self.screen) {
                     (Err(e), Screen::Start(s)) => s.fail(e),
@@ -240,14 +254,17 @@ fn main() -> ExitCode {
 }
 
 fn real_main() -> io::Result<ExitCode> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
     let has = |flag: &str| args.iter().any(|a| a == flag);
     if has("--version") || has("-V") {
         println!("devtator {}", env!("CARGO_PKG_VERSION"));
         return Ok(ExitCode::SUCCESS);
     }
     if let Some(at) = args.iter().position(|a| a == usage::FLAG) {
-        return usage::print(args.get(at + 1).map_or("", String::as_str)).map(|()| ExitCode::SUCCESS);
+        return usage::print(args.get(at + 1).and_then(|a| a.to_str()).unwrap_or_default()).map(|()| ExitCode::SUCCESS);
+    }
+    if let Some(code) = manager::command(&args) {
+        return code.map(|code| ExitCode::from(code as u8));
     }
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         return Err(io::Error::other("devtator precisa rodar num terminal"));
@@ -278,10 +295,10 @@ fn send(sequence: &str) {
 
 fn open(app: &mut App) -> io::Result<ExitCode> {
     let mut terminal = ratatui::init();
-    // se algo quebrar, o terminal volta para o shell como estava. Na thread do diff não: a sessão continua
+    // se algo quebrar, o terminal volta para o shell como estava. Nas outras threads não: a sessão continua
     let restore = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        if std::thread::current().name() != Some(diff::THREAD) {
+        if ![diff::THREAD, manager::THREAD].map(Some).contains(&std::thread::current().name()) {
             send(RESET); // antes de sair da tela: alguns terminais guardam o teclado de cada uma
             restore(info);
             send(session::TITLE_BACK);
@@ -298,7 +315,7 @@ fn open(app: &mut App) -> io::Result<ExitCode> {
     send(theme::CURSOR_BACK);
     ratatui::restore();
     match chosen? {
-        Some((dir, cmd)) => session::run(app, &dir, &cmd).map(ExitCode::from),
+        Some(target) => session::run(app, &target).map(ExitCode::from),
         None => Ok(ExitCode::SUCCESS),
     }
 }

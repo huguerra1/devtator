@@ -536,6 +536,24 @@ pub fn cut(s: &str, max: usize) -> String {
     out
 }
 
+/// Quebra o texto entre as palavras, em até `max` linhas de `w` colunas.
+pub fn wrap(text: &str, w: usize, max: usize) -> Vec<String> {
+    let width = |text: &str| Span::raw(text).width();
+    let mut out: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        let full = out.len() == max;
+        match out.last_mut() {
+            Some(line) if width(line) + 1 + width(word) <= w => *line += &format!(" {word}"),
+            Some(line) if full => {
+                *line += " …";
+                break;
+            }
+            _ => out.push(word.into()),
+        }
+    }
+    out.iter().map(|line| cut(line, w)).collect()
+}
+
 // ---- mistura de cores ----
 
 /// Cor em RGB. As 256 cores do terminal usam a tabela padrão do xterm. None = cor do terminal.

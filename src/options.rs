@@ -34,12 +34,17 @@ const HARNESS_HELP: &str = "Harness que abre na pasta.";
 const PERMISSION_HELP: &str = "Se ele pergunta antes de mudar arquivos e rodar comandos.\nSem pedir, ele faz tudo sozinho. Use só onde você confia.";
 
 /// As seções, cada uma com a parte do devtator que a miniatura mostra.
-const SECTIONS: [(&str, Part); 4] =
-    [("busca", Part::Search), ("harness", Part::Harness), ("aparência", Part::Session), ("diff", Part::Diff)];
+const SECTIONS: [(&str, Part); 5] = [
+    ("busca", Part::Search),
+    ("harness", Part::Harness),
+    ("aparência", Part::Session),
+    ("diff", Part::Diff),
+    ("gerente", Part::Manager),
+];
 
 /// A seção, o rótulo e o que a linha edita: chave do Config, ou `permission` e `command`, que são partes
 /// do harness.
-const ITEMS: [(usize, &str, &str); 10] = [
+const ITEMS: [(usize, &str, &str); 13] = [
     (0, "pasta base", "base_dir"),
     (0, "pastas ocultas", "show_hidden"),
     (1, "harness", "harness"),
@@ -50,11 +55,17 @@ const ITEMS: [(usize, &str, &str); 10] = [
     (3, "modo", "diff_side_by_side"),
     (3, "destaque", "diff_exact"),
     (3, "cores do código", "diff_colors"),
+    (4, "modelo", "manager_model"),
+    (4, "permissão", "manager_skip_permissions"),
+    (4, "outras contas", "claude_dirs"),
 ];
+
+/// Os apelidos que o Claude aceita para o modelo.
+const MODELS: [&str; 4] = ["opus", "sonnet", "haiku", "fable"];
 
 /// Opções editadas como texto (Enter edita) em vez de ←→.
 fn is_text(key: &str) -> bool {
-    matches!(key, "base_dir" | "command")
+    matches!(key, "base_dir" | "command" | "claude_dirs")
 }
 
 /// A ajuda de uma opção.
@@ -94,6 +105,10 @@ fn value(c: &Config, key: &str) -> String {
         "diff_side_by_side" => if c.diff_side_by_side { "lateral" } else { "em sequência" }.to_string(),
         "diff_exact" => if c.diff_exact { "linha e trecho" } else { "só a linha" }.to_string(),
         "diff_colors" => if c.diff_colors { "ligadas" } else { "desligadas" }.to_string(),
+        "manager_model" => c.manager_model.clone(),
+        "manager_skip_permissions" => if c.manager_skip_permissions { "não pede" } else { "pede" }.to_string(),
+        "claude_dirs" if c.claude_dirs.is_empty() => "nenhuma".to_string(),
+        "claude_dirs" => c.claude_dirs.join(", "),
         _ => String::new(),
     }
 }
@@ -113,6 +128,9 @@ fn original(c: &Config, key: &str) -> Config {
         "diff_side_by_side" => c.diff_side_by_side = d.diff_side_by_side,
         "diff_exact" => c.diff_exact = d.diff_exact,
         "diff_colors" => c.diff_colors = d.diff_colors,
+        "manager_model" => c.manager_model = d.manager_model,
+        "manager_skip_permissions" => c.manager_skip_permissions = d.manager_skip_permissions,
+        "claude_dirs" => c.claude_dirs = d.claude_dirs,
         _ => {}
     }
     c
@@ -346,6 +364,13 @@ impl Options {
             "diff_side_by_side" => c.diff_side_by_side = !c.diff_side_by_side,
             "diff_exact" => c.diff_exact = !c.diff_exact,
             "diff_colors" => c.diff_colors = !c.diff_colors,
+            "manager_model" => {
+                // um modelo seu: → vai para o primeiro da lista, ← para o último
+                let now = MODELS.iter().position(|model| *model == c.manager_model);
+                let now = now.map_or(if delta > 0 { -1 } else { 0 }, |i| i as i64);
+                c.manager_model = MODELS[(now + delta).rem_euclid(MODELS.len() as i64) as usize].into();
+            }
+            "manager_skip_permissions" => c.manager_skip_permissions = !c.manager_skip_permissions,
             _ => return false,
         }
         true
@@ -382,6 +407,7 @@ impl Options {
     fn start_edit(&mut self) {
         let text = match self.now() {
             "base_dir" => self.cfg.base_dir.clone(),
+            "claude_dirs" => self.cfg.claude_dirs.join(", "),
             _ => self.cfg.harness.clone(),
         };
         self.editing = Some(TextInput::new(text));
@@ -424,6 +450,7 @@ impl Options {
             "theme" => self.themes.iter().map(|t| t.name.as_str()).collect::<Vec<_>>().join(" "),
             "diff_side_by_side" => "em sequência lateral".to_string(),
             "diff_colors" => "ligadas desligadas".to_string(),
+            "manager_model" => MODELS.join(" "),
             _ => String::new(),
         };
         let has = |i: &usize| {
@@ -530,7 +557,7 @@ impl Options {
     }
 
     fn key_edit(&mut self, key: KeyEvent) -> Answer {
-        let base = self.now() == "base_dir";
+        let (base, dirs) = (self.now() == "base_dir", self.now() == "claude_dirs");
         let light = self.cfg.theme_light;
         let Some(ed) = self.editing.as_mut() else { return Answer::None };
         let sugg = if base { input::suggestions(ed) } else { Vec::new() };
@@ -560,6 +587,17 @@ impl Options {
                     None => self.fail("pasta não existe".into()),
                 },
             },
+            KeyCode::Enter if dirs => {
+                let dirs: Vec<_> = ed.text.split(',').map(str::trim).filter(|dir| !dir.is_empty()).collect();
+                if let Some(wrong) = dirs.iter().find(|dir| config::resolve_dir(dir).is_none()) {
+                    let msg = format!("{wrong} não existe");
+                    self.fail(msg);
+                    return Answer::None;
+                }
+                self.cfg.claude_dirs = dirs.into_iter().map(str::to_string).collect();
+                self.editing = None;
+                return self.changed(light);
+            }
             KeyCode::Enter => {
                 let text = ed.text.trim().to_string();
                 if text.is_empty() {
@@ -708,7 +746,9 @@ impl Options {
         let mut lines = desc(key).lines();
         let (color, text) = match lines.next().unwrap_or("") {
             _ if harness && !config::is_installed(command) => (t.warn, "não encontrado no PATH"),
-            _ if self.editing.is_some() => (t.ok, "encontrado no PATH"),
+            _ if harness && self.editing.is_some() => (t.ok, "encontrado no PATH"),
+            // editando as outras contas: o exemplo e como separar
+            first if self.editing.is_some() => (t.muted, lines.last().unwrap_or(first)),
             _ if key == "permission" && config::preset(command).is_some_and(|(_, free)| free) => {
                 (t.warn, lines.next().unwrap_or(""))
             }
@@ -856,7 +896,7 @@ mod tests {
     #[test]
     fn pula_de_secao() {
         let mut o = Options::new(&Config::default());
-        for key in ["diff_side_by_side", "base_dir", "harness", "theme"] {
+        for key in ["diff_side_by_side", "manager_model", "base_dir", "harness", "theme"] {
             press(&mut o, KeyCode::Tab);
             assert_eq!(o.now(), key);
         }
@@ -878,6 +918,9 @@ mod tests {
             diff_side_by_side: true,
             diff_exact: false,
             diff_colors: false,
+            manager_model: "um-modelo-meu".into(),
+            manager_skip_permissions: true,
+            claude_dirs: vec![base.clone()],
         };
         let d = Config::default();
         for (_, label, key) in ITEMS.iter().filter(|i| i.2 != "base_dir") {
@@ -939,6 +982,27 @@ mod tests {
         assert!(o.editing.is_none());
         o.row = index_of("permission"); // num comando seu, quem decide é ele
         assert!(matches!(press(&mut o, KeyCode::Right), Answer::None));
+    }
+
+    #[test]
+    fn opcoes_do_gerente() {
+        let mut o = at("manager_model");
+        assert!(text(&screen(&o, 120, 30)).contains("Posso avisar"));
+        assert_eq!(changed(press(&mut o, KeyCode::Left)).manager_model, "fable");
+        o.cfg.manager_model = "um-modelo-meu".into();
+        assert_eq!(changed(press(&mut o, KeyCode::Right)).manager_model, "opus");
+        press(&mut o, KeyCode::Down);
+        assert!(changed(press(&mut o, KeyCode::Right)).manager_skip_permissions);
+        assert!(!text(&screen(&o, 120, 30)).contains("Posso avisar"));
+
+        press(&mut o, KeyCode::Down);
+        press(&mut o, KeyCode::Enter);
+        write(&mut o, "/nao/existe");
+        assert!(matches!(press(&mut o, KeyCode::Enter), Answer::None) && o.editing.is_some());
+        o.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+        write(&mut o, "/, /");
+        assert!(text(&screen(&o, 120, 30)).contains("separe com vírgula"));
+        assert_eq!(changed(press(&mut o, KeyCode::Enter)).claude_dirs, ["/", "/"]);
     }
 
     /// Onde o texto está na tela, a partir da coluna `from`.

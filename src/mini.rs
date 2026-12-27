@@ -23,6 +23,8 @@ pub enum Part {
     /// Harness e diff juntos.
     Session,
     Diff,
+    /// A conversa com o gerente de sessões.
+    Manager,
 }
 
 /// Menos que isso, o harness não cabe ao lado do diff.
@@ -44,7 +46,7 @@ fn panes(part: Part, area: Rect) -> (Option<Rect>, Option<Rect>) {
     let body = Rect { y: area.y + 1, height: area.height.saturating_sub(1), ..area };
     match part {
         Part::Search => (None, None),
-        Part::Harness => (Some(body), None),
+        Part::Harness | Part::Manager => (Some(body), None),
         Part::Session if body.width >= MIN_BOTH => {
             let width = body.width * 2 / 5;
             let x = body.x + width + 1;
@@ -56,6 +58,9 @@ fn panes(part: Part, area: Rect) -> (Option<Rect>, Option<Rect>) {
 
 /// A parte em que o clique caiu, para ir às opções dela.
 pub fn part_at(part: Part, area: Rect, at: Position) -> Option<Part> {
+    if part == Part::Manager {
+        return None; // a conversa dele não é o harness do projeto
+    }
     let (harness, diff) = panes(part, area);
     let hit = |pane: Option<Rect>| pane.is_some_and(|r| r.contains(at));
     if hit(harness) { Some(Part::Harness) } else { hit(diff).then_some(Part::Diff) }
@@ -67,9 +72,12 @@ pub fn draw(buf: &mut Buffer, t: &Theme, cfg: &Config, part: Part, sample: &Samp
         return search(buf, t, cfg, inside(area));
     }
     let (left, right) = panes(part, area);
-    header(buf, t, inside(area), right.is_some());
+    header(buf, t, inside(area), if part == Part::Manager { "gerente" } else { "loja" }, right.is_some());
     if let Some(area) = left {
-        harness(buf, t, cfg, area, part == Part::Harness);
+        match part {
+            Part::Manager => manager(buf, t, cfg, area),
+            _ => harness(buf, t, cfg, area, part == Part::Harness),
+        }
     }
     if let Some(area) = right {
         put(buf, area, 1, 1, t.bold(Sample::NAME));
@@ -83,11 +91,14 @@ pub fn draw(buf: &mut Buffer, t: &Theme, cfg: &Config, part: Part, sample: &Samp
     }
 }
 
-fn header(buf: &mut Buffer, t: &Theme, area: Rect, diff: bool) {
+fn header(buf: &mut Buffer, t: &Theme, area: Rect, name: &'static str, diff: bool) {
     let bar = row(area, 0);
     buf.set_style(bar, Style::new().bg(t.select));
-    put(buf, area, 1, 0, t.strong(t.paper, "loja"));
-    buf.set_style(Rect { width: 6, ..bar }.intersection(bar), Style::new().bg(t.projects[0]));
+    put(buf, area, 1, 0, t.strong(t.paper, name));
+    buf.set_style(Rect { width: name.len() as u16 + 2, ..bar }.intersection(bar), Style::new().bg(t.projects[0]));
+    if name == "gerente" {
+        return; // nele não há diff
+    }
     let x = area.width.saturating_sub(7);
     put(buf, area, x, 0, if diff { t.strong(t.paper, " diff ") } else { t.span(t.fg, " diff ") });
     if diff {
@@ -118,6 +129,31 @@ fn harness(buf: &mut Buffer, t: &Theme, cfg: &Config, area: Rect, alone: bool) {
         ]),
         false => lines.push(vec![t.span(t.muted, "  1 linha nova")]),
     }
+    talk(buf, t, area, lines);
+}
+
+/// O modelo dele e, se a opção é pedir o ok, a pergunta antes de mandar a mensagem.
+fn manager(buf: &mut Buffer, t: &Theme, cfg: &Config, area: Rect) {
+    let asks = !cfg.manager_skip_permissions;
+    let mut lines = vec![
+        vec![t.bold(truncate(&cfg.manager_model, area.width.saturating_sub(2) as usize))],
+        vec![],
+        vec![t.span(t.muted, "> "), t.span(t.fg, "avise a loja da API nova")],
+        vec![],
+    ];
+    match asks {
+        true => lines.extend([
+            vec![t.span(t.fg, "● "), t.bold("Posso avisar a loja?")],
+            vec![t.strong(t.accent, "  › sim")],
+            vec![t.span(t.fg, "    não")],
+        ]),
+        false => lines.push(vec![t.span(t.ok, "● "), t.span(t.fg, "avisei a loja")]),
+    }
+    talk(buf, t, area, lines);
+}
+
+/// A conversa, com a caixa de texto embaixo.
+fn talk(buf: &mut Buffer, t: &Theme, area: Rect, lines: Vec<Vec<Span<'static>>>) {
     let bottom = area.height.saturating_sub(2);
     for (y, line) in (1..bottom).zip(lines) {
         put(buf, area, 1, y, line);

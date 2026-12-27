@@ -1,6 +1,6 @@
 # UI do devtator
 
-Versão: **v30**
+Versão: **v31**
 
 Prévia das telas: `docs/ui/preview.html` (abra no navegador e use o teclado). Artifact: https://claude.ai/artifact/5HcGuTvmQ3E9r9TRgBSGWh (privado; republicar sempre neste link).
 
@@ -11,8 +11,9 @@ Tudo nas cores do tema, sem caixa em volta, com uma coluna de até 68 colunas no
 - **Logo**: DEVTATOR em blocos, da cor de destaque à das linhas, com um cursor piscando dentro do O e a versão embaixo.
 - **Primeira vez**: "meus projetos ficam em" (caminho com sugestão) e "e eu abro com" (`←` `→` troca), com o aviso de que ele pede permissão antes de agir. `START` grava e abre a busca. Volta a aparecer se a pasta base não existir mais.
 - **Busca**: em cima, o nome e a pasta atual. Embaixo, o campo numa linha normal, as últimas conversas e a lista de pastas. A selecionada ganha um fundo e a marca `▌`, como em qualquer lista do devtator, e as outras continuam legíveis. Letras encontradas ficam sublinhadas, na cor de destaque.
+- **Gerente, na busca**: uma linha embaixo do campo, com o que ele faz e a tecla `f7` à direita. Se ele já está aberto em outro terminal, ela diz onde. Some ao buscar e sem o Claude instalado. Em terminal baixo, se não cabem os dois, ficam as conversas. Com ela escondida, o primeiro `F7` avisa que ele está em outro terminal, e só o segundo traz.
 - **Continuar**: em cima das pastas, as 3 últimas conversas do Claude, com o nome, a pasta e há quanto tempo. A última já vem escolhida. Somem ao buscar, dentro de uma pasta e em terminal com menos de 20 linhas. Com menos de 66 colunas, a pasta sai da linha.
-- **Header**: a primeira linha dentro do harness. À esquerda, a etiqueta do projeto (pasta de cima apagada, nome em destaque, fundo na cor dele) e a branch. À direita, os botões `terminal F4`, `diff F3` e `menu F2`; só o que está à vista acende, na cor de destaque. Some em terminal com menos de 8 linhas. Com menos de 76 colunas, os botões ficam sem a tecla. Com menos de 60, a etiqueta fica só com o nome.
+- **Header**: a primeira linha dentro do harness. À esquerda, a etiqueta do projeto (pasta de cima apagada, nome em destaque, fundo na cor dele) e a branch. À direita, os botões `terminal F4`, `diff F3` e `menu F2`; só o que está à vista acende, na cor de destaque. Com o gerente aberto na janela, entra o `gerente F7`, que vira `? gerente` quando ele espera você. Some em terminal com menos de 8 linhas. Com menos de 76 colunas, os botões ficam sem a tecla. Com menos de 60, a etiqueta fica só com o nome.
 - **Uso do Claude**: na linha embaixo da caixa de texto dele, `contexto 42%   5h 9% zera em 2h40, às 16:00   7d 39% zera 23/12 às 11:00`. Só a porcentagem tem cor, em negrito: verde, amarela a partir de 75% e vermelha a partir de 90%. Sem espaço, nesta ordem: sai o tempo que falta; ficam só os horários (`16:00` e `23/12 11:00`); o contexto sai.
 - **Cor do projeto**: uma das 8 do tema, a menos usada na primeira vez, e a mesma em qualquer janela. Clicar na etiqueta troca.
 - **Terminal**: o seu shell na pasta do projeto, do lado direito, com uma coluna de margem. Com o diff aberto, os dois dividem o lado: diff em cima, terminal embaixo. Escondido com algo rodando, o botão ganha um ponto verde.
@@ -24,9 +25,15 @@ Tudo nas cores do tema, sem caixa em volta, com uma coluna de até 68 colunas no
 - **Diff lateral**: opção `modo`. O arquivo antigo fica à esquerda e o novo à direita, cada linha na altura da que ela era, com `╱╱╱` onde um lado não tem linha. Precisa de 70 colunas: o painel cresce até caber, ou ocupa a tela toda. Em terminal mais estreito e em arquivo todo novo, fica em sequência.
 - **Quem está com o teclado**: as linhas em volta dele ficam na cor de destaque, e o cursor dele fica aceso.
 - **Divisões**: linha entre o harness e o lado direito, outra deitada entre o diff e o terminal, e uma entre cada dois terminais, com uma parte grossa no meio. Todas abrem na metade. Arrastar ajusta, dois cliques voltam à metade. A do diff encosta embaixo do header ou no rodapé e continua à vista, para puxar de volta.
+- **Gerente**: uma sessão como as outras, com a etiqueta `gerente` e a pasta dele no lugar da branch. Os botões são `projeto F7`, `terminal F4`, `sessões F3` e `menu F2`. A conversa fica com 60% da largura.
+- **Lista de sessões**: no lugar do diff. Em cima, o resumo: `1 espera você   2 trabalhando   1 parada`. Depois, as que esperam por você, com a pasta à direita, e as outras, por pasta. Cada uma tem símbolo, nome e estado e, embaixo, `3 de 5 etapas` com a próxima ação. O estado nunca é só cor: `?` espera você, `▸` trabalhando, `■` terminou, `…` comando rodando, `-` sem informação. Com menos de 44 colunas, o estado desce uma linha.
+- **Mesmo arquivo**: `! mesmo arquivo que loja: Cart.php`, embaixo da sessão. Em `warn` com as duas trabalhando, e apagado quando uma delas parou.
+- **Sessão escolhida**: a seleção de sempre, com fundo e `▌`. Ela abre o objetivo, as etapas com `[x]` e `[ ]`, há quanto tempo o gerente leu e se ela está nesta janela.
+- **Mensagens do gerente**: no lugar da lista, da mais nova para a mais antiga: hora, para quem, se foi entregue, o texto e o motivo.
+- **Aviso do gerente**: caixa no meio da tela quando ele está aberto em outro terminal, com `enter` para trazer a conversa e `esc` para deixar lá. Enquanto ela vem, só o `esc` desiste.
 - **Título da janela**: `devtator` nas telas e `projeto · devtator` dentro do harness. Ao sair, volta o título anterior.
-- **Menu**: por cima da tela apagada, com `options`, `help` e `quit`, pelo teclado ou pelo mouse. É o mesmo na busca e dentro do harness.
-- **Options**: a tela inteira, com nada apagado atrás e o mínimo de texto. As seções (busca, harness, aparência e diff) ficam numa linha em cima. Embaixo, as opções da seção e uma frase de ajuda, sempre no mesmo lugar. Ao lado, uma miniatura do devtator com um exemplo da parte onde a opção age. O tema tem um ponto para cada um, na cor dele. Com menos de 80 colunas sai a miniatura. Em terminal baixo, a lista rola.
+- **Menu**: por cima da tela apagada, com `options`, `help` e `quit`, pelo teclado ou pelo mouse. É o mesmo na busca e dentro do harness. Com mais de uma sessão na janela, `quit` avisa quantas fecham e pede outro `Enter`.
+- **Options**: a tela inteira, com nada apagado atrás e o mínimo de texto. As seções (busca, harness, aparência, diff e gerente) ficam numa linha em cima. Embaixo, as opções da seção e uma frase de ajuda, sempre no mesmo lugar. Ao lado, uma miniatura do devtator com um exemplo da parte onde a opção age. O tema tem um ponto para cada um, na cor dele. Com menos de 80 colunas sai a miniatura. Em terminal baixo, a lista rola.
 
 ## Temas
 
@@ -63,8 +70,9 @@ Um tema define 10 cores por versão: `bg`, `fg`, `accent`, `red`, `green`, `yell
 - Opções salvas a cada mudança. Não existe passo de salvar.
 - Em options, `Tab` pula de seção, `/` procura uma opção e `r` volta ela ao padrão.
 - `Esc` abre o menu na busca (com texto digitado, limpa antes). Dentro do harness, `Esc` é dele e o menu abre com `F2`.
-- Mouse: vale no menu, em options (clicar no valor muda, no `‹` volta, no ponto troca o tema, na miniatura vai às opções daquela parte e no `‹` de cima sai) e na sessão. Em cima do harness, o mouse é dele. Na busca, o clique abre a conversa ou a pasta, e a roda move a seleção. No terminal e no código do diff, arrastar seleciona e copia, e o botão direito abre o menu dele. Num programa que usa o mouse, a seleção pede `Ctrl`. No resto da tela, `Shift` + arrastar seleciona texto.
+- Mouse: vale no menu, em options (clicar no valor muda, no `‹` volta, no ponto troca o tema, na miniatura vai às opções daquela parte e no `‹` de cima sai) e na sessão. Em cima do harness, o mouse é dele. Na busca, o clique abre a conversa ou a pasta, e a roda move a seleção. No terminal e no código do diff, arrastar seleciona e copia, e o botão direito abre o menu dele. Na lista de sessões, um clique escolhe e dois vão até a sessão. Num programa que usa o mouse, a seleção pede `Ctrl`. No resto da tela, `Shift` + arrastar seleciona texto.
 - Teclado: fica no harness ou no terminal. `F5` ou um clique troca, e o cursor aceso mostra quem está com ele. `Shift+F5` vai para o próximo terminal, `F6` abre o menu dele e `Shift+F3` troca a pasta do diff. Um clique no diff leva o teclado para ele, e os cursores apagam: `Ctrl+C` copia a seleção, e `↑` `↓` `PgUp` `PgDn` `Home` `End` rolam. Qualquer outra tecla, `F5` ou um clique volta para quem estava com ele.
+- Gerente: `F7` vai até ele e volta. Nele, `F5` passa do harness para a lista e dela para o terminal, e `Shift+F3` troca a lista pelas mensagens. Na lista, `↑` `↓` escolhem, `Enter` vai até a sessão se ela está nesta janela, e `Esc` volta.
 - `Ctrl+Backspace` apaga a palavra, no mesmo passo do `Ctrl+←`: na busca, nos campos, no Claude e no terminal (`bash`, `zsh`, PowerShell e `cmd`). Num programa aberto no terminal, como o `vim`, a tecla é dele.
 - Sair é uma escolha no menu: `quit`. `Ctrl+C` na busca abre o menu já nele, e `Ctrl+C` de novo sai.
 - Erro de tema ou de harness vira aviso embaixo da busca. O devtator não fecha por causa deles.
@@ -73,6 +81,7 @@ Um tema define 10 cores por versão: `bg`, `fg`, `accent`, `red`, `green`, `yell
 
 | Versão | Mudança |
 |---|---|
+| v31 | O gerente de sessões: uma linha na busca e o `F7` abrem uma sessão do Claude que acompanha as outras, com a lista delas ao lado, o estado, as etapas e a próxima ação. `Shift+F3` mostra as mensagens que ele mandou. A janela passa a ter mais de uma sessão. Options ganha a seção `gerente` |
 | v30 | Options com menos coisa: seções em cima, sem divisórias, um ponto por tema, uma frase de ajuda e uma miniatura só com o que muda |
 | v29 | Options vira uma tela inteira, com seções, todos os temas à vista e uma miniatura que muda na hora. `/` procura e `r` volta ao padrão. Sai a opção `cantos`: as caixas são sempre arredondadas |
 | v28 | A busca olha até 10 níveis de pastas, e a ajuda do menu diz isso. Pastas ocultas não aparecem mais: a opção `pastas ocultas`, em options, mostra |
