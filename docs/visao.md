@@ -31,6 +31,7 @@ Referências: VS Code, Claude Code, Orca e Plannotator.
 14. **Temas** (atual): cada tema com versão escura e clara, pintando a tela inteira. Ver `specs/14-temas.md`.
 15. **Tela de opções** (atual): tela inteira, com uma miniatura que mostra cada mudança. Ver `specs/15-tela-de-opcoes.md`.
 16. **Gerente de sessões** (atual): uma sessão do Claude que acompanha, orienta e conecta as outras. Ver `specs/16-gerente.md`.
+17. **Abrir direto**: outro programa escolhe a pasta e o comando, e a busca não aparece. Ver `specs/17-abrir-direto.md`.
 
 ## Depois (ideias, sem compromisso)
 
