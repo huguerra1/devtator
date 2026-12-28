@@ -608,7 +608,9 @@ fn gerente_vem_de_outro_terminal() {
     // de dentro de um projeto, que continua aberto
     let (tty, mut third) = start(&tmp, &[OPEN], true);
     let mut project = Seen::new(tty);
-    project.press(F7, "está aberto em outro terminal");
+    // o aviso quebra a linha conforme o tamanho do caminho, que leva o número do processo
+    // por isso o texto procurado é só o fim dele
+    project.press(F7, "aberto em outro terminal.");
     project.press(ESC, "terminal F4");
     assert!(second.try_wait().unwrap().is_none()); // desistiu: ele continua lá
     project.press(F7, "enter traz a conversa para cá");
