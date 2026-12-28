@@ -1,4 +1,4 @@
-//! `--abrir <pasta> --com <comando>` pula a busca. Ver `docs/specs/17-abrir-direto.md`.
+//! `--abrir <pasta> --com <comando>` pula a busca. Ver `docs/specs/18-abrir-direto.md`.
 #![cfg(unix)]
 
 use std::fs::{self, File};

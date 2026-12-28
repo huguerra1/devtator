@@ -1,4 +1,4 @@
-# Spec 17: Abrir direto
+# Spec 18: Abrir direto
 
 Status: implementada em 23/12/2026
 
